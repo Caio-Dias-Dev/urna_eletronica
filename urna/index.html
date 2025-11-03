@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Urna Eletrônica com Fotos e Contagem</title>
+<style>
+body {
+    font-family: sans-serif;
+    background:#111;
+    color:#eee;
+    display:flex;
+    justify-content:center;
+    padding:20px;
+}
+#urna {
+    background:#222;
+    padding:20px;
+    border-radius:10px;
+    width:400px;
+}
+#display {
+    background:#000;
+    padding:10px;
+    border-radius:5px;
+    margin-bottom:10px;
+    min-height:120px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+#display img {
+    width:80px;
+    height:80px;
+    border-radius:8px;
+    object-fit:cover;
+}
+#display img.selected {
+    border: 2px solid #0f0;
+}
+button {
+    padding:10px 15px;
+    margin:3px;
+    border:none;
+    border-radius:5px;
+    font-weight:bold;
+    cursor:pointer;
+}
+#keypad button {
+    background:#444;
+    color:#fff;
+}
+#actions button { font-weight:bold; }
+#corrigir { background:#f33; color:#fff; }
+#branco { background:#fff; color:#000; }
+#confirma { background:#0f0; color:#000; }
+</style>
+</head>
+<body>
+
+<div id="urna">
+    <div id="display">
+        <img id="photo" src="https://upload.wikimedia.org/wikipedia/commons/4/4d/Tribunal_Superior_Eleitoral.png" alt="logo">
+        <div id="info">Digite o número do candidato</div>
+    </div>
+
+    <div id="keypad"></div>
+
+    <div id="actions">
+        <button id="corrigir">CORRIGIR</button>
+        <button id="branco">BRANCO</button>
+        <button id="confirma">CONFIRMA</button>
+        <button id="resultado">RESULTADO FINAL</button>
+    </div>
+</div>
+
+<script>
+
+const candidates = [
+    { name: 'Lula', code: '13', party:'PT',
+      photo:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Luiz_In%C3%A1cio_Lula_da_Silva.jpg/250px-Luiz_In%C3%A1cio_Lula_da_Silva.jpg' },
+    { name: 'Bolsonaro', code: '22', party:'PL',
+      photo:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Jair_Bolsonaro_2019_Portrait_%283x4_cropped_center%29.jpg/960px-Jair_Bolsonaro_2019_Portrait_%283x4_cropped_center%29.jpg' },
+    { name: 'Michel Temer', code: '15', party:'MDB',
+      photo:'https://s2-g1.glbimg.com/3BIPj5DEHunQ8wBfSxB-BK_0F-w=/0x0:620x930/984x0/smart/filters:strip_icc()/i.s3.glbimg.com/v1/AUTH_59edd422c0c84a879bd37670ae4f538a/internal_photos/bs/2017/P/6/gN3tAsRQKs0zaVHArnNg/temer-foto-oficial.jpg' },
+    { name: 'Ciro Gomes', code: '12', party:'PDT',
+      photo:'https://expodireitobrasil.com.br/wp-content/uploads/2025/05/ciro-gomes.jpg' }
+];
+
+let entered = '';
+let selected = null;
+
+
+const votes = { '13':0, '22':0, '15':0, '12':0, 'branco':0, 'nulo':0 };
+let totalVotes = 0;
+
+const displayInfo = document.getElementById('info');
+const photo = document.getElementById('photo');
+const keypad = document.getElementById('keypad');
+
+function updateDisplay() {
+    displayInfo.textContent = entered || 'Digite o número do candidato';
+    if(!selected || selected=='branco' || selected=='nulo'){
+        photo.src='';
+        photo.classList.remove('selected');
+    } else if(typeof selected == 'object'){
+        photo.src = selected.photo;
+        photo.classList.add('selected');
+    }
+}
+
+function selectCandidate(code) {
+    const c = candidates.find(c => c.code === code);
+    if(c){
+        selected = c;
+        displayInfo.textContent = `Candidato: ${c.name} (${c.party})`;
+        photo.src = c.photo;
+        photo.classList.add('selected');
+    } else {
+        selected = null;
+        displayInfo.textContent = 'VOTO NULO';
+        photo.src = '';
+        photo.classList.remove('selected');
+    }
+}
+
+
+for(let i=1;i<=9;i++){
+    const btn = document.createElement('button');
+    btn.textContent = i;
+    btn.onclick = () => {
+        if(entered.length<2){
+            entered += i;
+            updateDisplay();
+            if(entered.length===2) selectCandidate(entered);
+        }
+    };
+    keypad.appendChild(btn);
+}
+
+const zeroBtn = document.createElement('button');
+zeroBtn.textContent = '0';
+zeroBtn.onclick = () => {
+    if(entered.length<2){
+        entered += '0';
+        updateDisplay();
+        if(entered.length===2) selectCandidate(entered);
+    }
+};
+keypad.appendChild(zeroBtn);
+
+
+document.getElementById('corrigir').onclick = ()=>{
+    if(entered.length>0){
+        entered = entered.slice(0,-1);
+        selected = null;
+        updateDisplay();
+    }
+};
+
+document.getElementById('branco').onclick = ()=>{
+    entered='';
+    selected='branco';
+    displayInfo.textContent='VOTO EM BRANCO';
+    photo.src='';
+    photo.classList.remove('selected');
+};
+
+document.getElementById('confirma').onclick = ()=>{
+    if(!selected){
+        alert('Digite um candidato ou escolha BRANCO');
+        return;
+    }
+
+    if(selected==='branco'){
+        votes['branco']++;
+        alert('VOTO EM BRANCO confirmado');
+    } else if(selected==='nulo'){
+        votes['nulo']++;
+        alert('VOTO NULO confirmado');
+    } else {
+        votes[selected.code]++;
+        totalVotes++;
+        alert(`Voto confirmado em ${selected.name}`);
+    }
+
+    entered=''; selected=null;
+    updateDisplay();
+};
+
+
+document.getElementById('resultado').onclick = ()=>{
+    if(totalVotes===0){
+        alert('Nenhum voto válido registrado.');
+        return;
+    }
+
+    const half = totalVotes / 2;
+    let elected = null;
+
+    for(const c of candidates){
+        if(votes[c.code] > half){
+            elected = c;
+            break;
+        }
+    }
+
+    let resultMsg = `Total de votos válidos: ${totalVotes}\n`;
+    resultMsg += candidates.map(c=>`${c.name}: ${votes[c.code]} votos`).join('\n');
+    resultMsg += `\nBrancos: ${votes['branco']} | Nulos: ${votes['nulo']}\n`;
+
+    if(elected){
+        resultMsg += `\n${elected.name} foi eleito com ${votes[elected.code]} votos!`;
+    } else {
+        resultMsg += `\nNenhum candidato atingiu 50% +1 votos. Vai para segundo turno!`;
+    }
+
+    alert(resultMsg);
+};
+</script>
+
+</body>
+</html>
